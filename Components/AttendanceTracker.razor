@@ -1,0 +1,87 @@
+@using EventEase.Models
+
+<div class="card">
+    <div class="card-header">
+        <h5>Attendance Tracker</h5>
+    </div>
+    <div class="card-body">
+        @if (Registrations == null)
+        {
+            <p>Loading...</p>
+        }
+        else if (!Registrations.Any())
+        {
+            <p class="text-muted">No registrations yet.</p>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-hover">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Name</th>
+                            <th>Email</th>
+                            <th>Registration Date</th>
+                            <th>Attended</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var registration in Registrations)
+                        {
+                            <tr>
+                                <td>@(registration.User?.FullName ?? "N/A")</td>
+                                <td>@(registration.User?.Email ?? "N/A")</td>
+                                <td>@registration.RegistrationDate.ToString("MMM dd, yyyy")</td>
+                                <td>
+                                    <span class="badge @(registration.HasAttended ? "bg-success" : "bg-secondary")">
+                                        @(registration.HasAttended ? "Yes" : "No")
+                                    </span>
+                                </td>
+                                <td>
+                                    <button class="btn btn-sm @(registration.HasAttended ? "btn-warning" : "btn-success")" 
+                                            @onclick="() => ToggleAttendance(registration.Id, registration.HasAttended)">
+                                        @(registration.HasAttended ? "Mark Absent" : "Mark Attended")
+                                    </button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="attendance-summary mt-3">
+                <p><strong>Total Registered:</strong> @Registrations.Count</p>
+                <p><strong>Attended:</strong> @Registrations.Count(r => r.HasAttended)</p>
+                <p><strong>No Show:</strong> @Registrations.Count(r => !r.HasAttended)</p>
+                <div class="progress">
+                    <div class="progress-bar bg-success" role="progressbar" 
+                         style="width: @((Registrations.Count(r => r.HasAttended) * 100 / Registrations.Count))%">
+                        @((Registrations.Count(r => r.HasAttended) * 100 / Registrations.Count))% Attendance Rate
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter]
+    public List<Registration> Registrations { get; set; }
+
+    [Parameter]
+    public EventCallback<(int RegistrationId, bool Attended)> OnAttendanceToggled { get; set; }
+
+    private async Task ToggleAttendance(int registrationId, bool currentStatus)
+    {
+        await OnAttendanceToggled.InvokeAsync((registrationId, !currentStatus));
+    }
+}
+
+<style>
+    .attendance-summary {
+        background-color: #f8f9fa;
+        padding: 15px;
+        border-radius: 5px;
+    }
+</style>

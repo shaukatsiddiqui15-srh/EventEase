@@ -1,0 +1,176 @@
+@page "/register/{EventId:int}"
+@using EventEase.Services
+@using EventEase.Models
+@inject EventService EventService
+@inject RegistrationService RegistrationService
+@inject NavigationManager Navigation
+
+<div class="container mt-5">
+    <div class="row">
+        <div class="col-md-8 offset-md-2">
+            @if (CurrentEvent == null)
+            {
+                <div class="alert alert-danger" role="alert">
+                    Event not found. <a href="/" class="alert-link">Go back to events</a>
+                </div>
+            }
+            else
+            {
+                <div class="card mb-4">
+                    <div class="card-body">
+                        <h2>@CurrentEvent.Title</h2>
+                        <p class="text-muted">@CurrentEvent.Description</p>
+                        <hr>
+                        <p><strong>Date:</strong> @CurrentEvent.Date.ToString("MMMM dd, yyyy HH:mm")</p>
+                        <p><strong>Location:</strong> @CurrentEvent.Location</p>
+                        <p><strong>Capacity:</strong> @CurrentEvent.RegisteredCount / @CurrentEvent.MaxCapacity</p>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-header">
+                        <h5>Complete Your Registration</h5>
+                    </div>
+                    <div class="card-body">
+                        <form @onsubmit="HandleRegistration">
+                            <div class="mb-3">
+                                <label for="fullname" class="form-label">Full Name *</label>
+                                <input type="text" class="form-control @(ValidationErrors.ContainsKey("FullName") ? "is-invalid" : "")" 
+                                       id="fullname" @bind="FormData.FullName" placeholder="Enter your full name" required>
+                                @if (ValidationErrors.ContainsKey("FullName"))
+                                {
+                                    <div class="invalid-feedback d-block">@ValidationErrors["FullName"]</div>
+                                }
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="email" class="form-label">Email *</label>
+                                <input type="email" class="form-control @(ValidationErrors.ContainsKey("Email") ? "is-invalid" : "")" 
+                                       id="email" @bind="FormData.Email" placeholder="Enter your email" required>
+                                @if (ValidationErrors.ContainsKey("Email"))
+                                {
+                                    <div class="invalid-feedback d-block">@ValidationErrors["Email"]</div>
+                                }
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="phone" class="form-label">Phone *</label>
+                                <input type="tel" class="form-control @(ValidationErrors.ContainsKey("Phone") ? "is-invalid" : "")" 
+                                       id="phone" @bind="FormData.Phone" placeholder="Enter your phone number" required>
+                                @if (ValidationErrors.ContainsKey("Phone"))
+                                {
+                                    <div class="invalid-feedback d-block">@ValidationErrors["Phone"]</div>
+                                }
+                            </div>
+
+                            @if (!string.IsNullOrEmpty(ErrorMessage))
+                            {
+                                <div class="alert alert-danger" role="alert">@ErrorMessage</div>
+                            }
+
+                            @if (!string.IsNullOrEmpty(SuccessMessage))
+                            {
+                                <div class="alert alert-success" role="alert">@SuccessMessage</div>
+                            }
+
+                            <div class="d-flex gap-2">
+                                <button type="submit" class="btn btn-primary" disabled="@IsSubmitting">
+                                    @(IsSubmitting ? "Registering..." : "Complete Registration")
+                                </button>
+                                <a href="/" class="btn btn-secondary">Cancel</a>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter]
+    public int EventId { get; set; }
+
+    private Event CurrentEvent;
+    private User FormData = new User();
+    private Dictionary<string, string> ValidationErrors = new();
+    private string ErrorMessage = "";
+    private string SuccessMessage = "";
+    private bool IsSubmitting = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        CurrentEvent = await EventService.GetEventByIdAsync(EventId);
+    }
+
+    private bool ValidateForm()
+    {
+        ValidationErrors.Clear();
+        ErrorMessage = "";
+
+        if (string.IsNullOrWhiteSpace(FormData.FullName))
+            ValidationErrors["FullName"] = "Full name is required";
+
+        if (string.IsNullOrWhiteSpace(FormData.Email))
+            ValidationErrors["Email"] = "Email is required";
+        else if (!IsValidEmail(FormData.Email))
+            ValidationErrors["Email"] = "Please enter a valid email address";
+
+        if (string.IsNullOrWhiteSpace(FormData.Phone))
+            ValidationErrors["Phone"] = "Phone number is required";
+        else if (!IsValidPhone(FormData.Phone))
+            ValidationErrors["Phone"] = "Please enter a valid phone number (10 digits)";
+
+        return ValidationErrors.Count == 0;
+    }
+
+    private bool IsValidEmail(string email)
+    {
+        try
+        {
+            var addr = new System.Net.Mail.MailAddress(email);
+            return addr.Address == email;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private bool IsValidPhone(string phone)
+    {
+        return System.Text.RegularExpressions.Regex.IsMatch(phone, @"^\d{10}$|^\d{3}-\d{3}-\d{4}$|^\(\d{3}\)\s\d{3}-\d{4}$");
+    }
+
+    private async Task HandleRegistration()
+    {
+        if (!ValidateForm())
+            return;
+
+        if (CurrentEvent.RegisteredCount >= CurrentEvent.MaxCapacity)
+        {
+            ErrorMessage = "This event is at full capacity";
+            return;
+        }
+
+        IsSubmitting = true;
+        try
+        {
+            var user = await RegistrationService.RegisterUserAsync(FormData);
+            await RegistrationService.RegisterUserToEventAsync(user.Id, EventId);
+            CurrentEvent.RegisteredCount++;
+
+            SuccessMessage = "Registration successful! Redirecting...";
+            await Task.Delay(2000);
+            Navigation.NavigateTo("/");
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = $"Registration failed: {ex.Message}";
+        }
+        finally
+        {
+            IsSubmitting = false;
+        }
+    }
+}

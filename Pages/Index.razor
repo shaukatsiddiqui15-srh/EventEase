@@ -1,0 +1,46 @@
+@page "/"
+@using EventEase.Services
+@using EventEase.Models
+@inject EventService EventService
+@inject NavigationManager Navigation
+
+<div class="container mt-5">
+    <div class="row mb-5">
+        <div class="col-12">
+            <h1>EventEase - Manage Your Events</h1>
+            <p class="lead">Discover and register for amazing events</p>
+        </div>
+    </div>
+
+    @if (Events == null)
+    {
+        <div class="spinner-border" role="status">
+            <span class="visually-hidden">Loading...</span>
+        </div>
+    }
+    else
+    {
+        <div class="row g-4">
+            @foreach (var evt in Events)
+            {
+                <div class="col-md-4">
+                    <EventCard Event="@evt" OnRegister="@(async () => HandleEventRegistration(evt))"></EventCard>
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    private List<Event> Events;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Events = await EventService.GetAllEventsAsync();
+    }
+
+    private void HandleEventRegistration(Event evt)
+    {
+        Navigation.NavigateTo($"/register/{evt.Id}");
+    }
+}

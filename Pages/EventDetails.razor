@@ -1,0 +1,63 @@
+@page "/events/{EventId:int}"
+@using EventEase.Services
+@using EventEase.Models
+@inject EventService EventService
+@inject RegistrationService RegistrationService
+
+<div class="container mt-5">
+    <div class="row">
+        <div class="col-12">
+            <a href="/" class="btn btn-outline-secondary mb-3">← Back to Events</a>
+        </div>
+    </div>
+
+    @if (CurrentEvent == null)
+    {
+        <div class="alert alert-danger" role="alert">
+            Event not found. <a href="/" class="alert-link">Go back to events</a>
+        </div>
+    }
+    else
+    {
+        <div class="row">
+            <div class="col-md-8">
+                <div class="card mb-4">
+                    <img src="@CurrentEvent.ImageUrl" class="card-img-top" alt="@CurrentEvent.Title">
+                    <div class="card-body">
+                        <h2>@CurrentEvent.Title</h2>
+                        <p class="lead">@CurrentEvent.Description</p>
+                        <hr>
+                        <p><strong><i class="bi bi-calendar-event"></i> Date:</strong> @CurrentEvent.Date.ToString("MMMM dd, yyyy HH:mm")</p>
+                        <p><strong><i class="bi bi-geo-alt"></i> Location:</strong> @CurrentEvent.Location</p>
+                        <p><strong><i class="bi bi-people"></i> Registered:</strong> @CurrentEvent.RegisteredCount / @CurrentEvent.MaxCapacity</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-4">
+                <AttendanceTracker Registrations="@Registrations" OnAttendanceToggled="@HandleAttendanceToggle"></AttendanceTracker>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter]
+    public int EventId { get; set; }
+
+    private Event CurrentEvent;
+    private List<Registration> Registrations;
+
+    protected override async Task OnInitializedAsync()
+    {
+        CurrentEvent = await EventService.GetEventByIdAsync(EventId);
+        Registrations = await RegistrationService.GetEventAttendanceAsync(EventId);
+    }
+
+    private async Task HandleAttendanceToggle((int RegistrationId, bool Attended) data)
+    {
+        await RegistrationService.MarkAttendanceAsync(data.RegistrationId, data.Attended);
+        Registrations = await RegistrationService.GetEventAttendanceAsync(EventId);
+        StateHasChanged();
+    }
+}

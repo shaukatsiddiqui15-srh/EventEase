@@ -1,0 +1,65 @@
+@using EventEase.Models
+
+<div class="card event-card">
+    <img src="@Event.ImageUrl" class="card-img-top" alt="@Event.Title">
+    <div class="card-body">
+        <h5 class="card-title">@Event.Title</h5>
+        <p class="card-text">@Event.Description</p>
+        <p class="text-muted">
+            <i class="bi bi-calendar-event"></i> @Event.Date.ToString("MMM dd, yyyy")
+        </p>
+        <p class="text-muted">
+            <i class="bi bi-geo-alt"></i> @Event.Location
+        </p>
+        <p>
+            <strong>Capacity:</strong> @Event.RegisteredCount / @Event.MaxCapacity
+        </p>
+        <div class="progress mb-3">
+            <div class="progress-bar" role="progressbar" style="width: @((Event.RegisteredCount * 100 / Event.MaxCapacity))%">
+                @((Event.RegisteredCount * 100 / Event.MaxCapacity))%
+            </div>
+        </div>
+        <button class="btn btn-primary" @onclick="OnRegisterClick">
+            @(Event.RegisteredCount >= Event.MaxCapacity ? "Sold Out" : "Register")
+        </button>
+    </div>
+</div>
+
+@code {
+    [Parameter]
+    public Event Event { get; set; }
+
+    [Parameter]
+    public EventCallback OnRegister { get; set; }
+
+    private async Task OnRegisterClick()
+    {
+        await OnRegister.InvokeAsync();
+    }
+}
+
+<style>
+    .event-card {
+        height: 100%;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+        transition: transform 0.3s, box-shadow 0.3s;
+    }
+
+    .event-card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+    }
+
+    .event-card img {
+        height: 200px;
+        object-fit: cover;
+    }
+
+    .progress {
+        background-color: #e9ecef;
+    }
+
+    .progress-bar {
+        background-color: #0d6efd;
+    }
+</style>

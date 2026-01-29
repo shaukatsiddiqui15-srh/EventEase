@@ -1,0 +1,159 @@
+@using EventEase.Models
+@using System.Text.RegularExpressions
+
+<div class="modal d-block" style="display: @(ShowModal ? "block" : "none"); background-color: rgba(0, 0, 0, 0.5);">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Register for Event</h5>
+                <button type="button" class="btn-close" @onclick="CloseModal"></button>
+            </div>
+            <div class="modal-body">
+                <form>
+                    <div class="mb-3">
+                        <label for="fullname" class="form-label">Full Name</label>
+                        <input type="text" class="form-control @(ValidationErrors.ContainsKey("FullName") ? "is-invalid" : "")" 
+                               id="fullname" @bind="FormData.FullName" placeholder="Enter your full name">
+                        @if (ValidationErrors.ContainsKey("FullName"))
+                        {
+                            <div class="invalid-feedback d-block">@ValidationErrors["FullName"]</div>
+                        }
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="email" class="form-label">Email</label>
+                        <input type="email" class="form-control @(ValidationErrors.ContainsKey("Email") ? "is-invalid" : "")" 
+                               id="email" @bind="FormData.Email" placeholder="Enter your email">
+                        @if (ValidationErrors.ContainsKey("Email"))
+                        {
+                            <div class="invalid-feedback d-block">@ValidationErrors["Email"]</div>
+                        }
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="phone" class="form-label">Phone</label>
+                        <input type="tel" class="form-control @(ValidationErrors.ContainsKey("Phone") ? "is-invalid" : "")" 
+                               id="phone" @bind="FormData.Phone" placeholder="Enter your phone number">
+                        @if (ValidationErrors.ContainsKey("Phone"))
+                        {
+                            <div class="invalid-feedback d-block">@ValidationErrors["Phone"]</div>
+                        }
+                    </div>
+
+                    @if (!string.IsNullOrEmpty(ErrorMessage))
+                    {
+                        <div class="alert alert-danger" role="alert">@ErrorMessage</div>
+                    }
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" @onclick="CloseModal">Cancel</button>
+                <button type="button" class="btn btn-primary" @onclick="SubmitForm" disabled="@IsSubmitting">
+                    @(IsSubmitting ? "Registering..." : "Register")
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter]
+    public bool ShowModal { get; set; }
+
+    [Parameter]
+    public EventCallback OnClose { get; set; }
+
+    [Parameter]
+    public EventCallback<User> OnSubmit { get; set; }
+
+    private User FormData { get; set; } = new User();
+    private Dictionary<string, string> ValidationErrors { get; set; } = new();
+    private string ErrorMessage { get; set; } = "";
+    private bool IsSubmitting { get; set; }
+
+    private async Task CloseModal()
+    {
+        ResetForm();
+        await OnClose.InvokeAsync();
+    }
+
+    private bool ValidateForm()
+    {
+        ValidationErrors.Clear();
+        ErrorMessage = "";
+
+        if (string.IsNullOrWhiteSpace(FormData.FullName))
+            ValidationErrors["FullName"] = "Full name is required";
+
+        if (string.IsNullOrWhiteSpace(FormData.Email))
+            ValidationErrors["Email"] = "Email is required";
+        else if (!IsValidEmail(FormData.Email))
+            ValidationErrors["Email"] = "Please enter a valid email address";
+
+        if (string.IsNullOrWhiteSpace(FormData.Phone))
+            ValidationErrors["Phone"] = "Phone number is required";
+        else if (!IsValidPhone(FormData.Phone))
+            ValidationErrors["Phone"] = "Please enter a valid phone number";
+
+        return ValidationErrors.Count == 0;
+    }
+
+    private bool IsValidEmail(string email)
+    {
+        try
+        {
+            var addr = new System.Net.Mail.MailAddress(email);
+            return addr.Address == email;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private bool IsValidPhone(string phone)
+    {
+        return Regex.IsMatch(phone, @"^\d{10}$|^\d{3}-\d{3}-\d{4}$|^\(\d{3}\)\s\d{3}-\d{4}$");
+    }
+
+    private async Task SubmitForm()
+    {
+        if (!ValidateForm())
+            return;
+
+        IsSubmitting = true;
+        try
+        {
+            await OnSubmit.InvokeAsync(FormData);
+            ResetForm();
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = $"Registration failed: {ex.Message}";
+        }
+        finally
+        {
+            IsSubmitting = false;
+        }
+    }
+
+    private void ResetForm()
+    {
+        FormData = new User();
+        ValidationErrors.Clear();
+        ErrorMessage = "";
+    }
+}
+
+<style>
+    .modal {
+        position: fixed;
+        top: 0;
+        left: 0;
+        z-index: 1050;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        outline: 0;
+    }
+</style>
